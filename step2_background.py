@@ -132,7 +132,16 @@ def find_V0(xi, potential, Om, h):
             step /= 2
             continue
         if f_new * fx <= 0:                      # sign change: root is inside
-            return brentq(mismatch, min(x, x_new), max(x, x_new), xtol=1e-12)
+            # CHANGE (2026-12-23): brentq can try a V0 inside the bracket that
+            # is unphysical. mismatch() then returns None and brentq crashed
+            # (TypeError in step5_bestfit.py). Now that point is rejected.
+            def inside(V0):
+                value = mismatch(V0)
+                if value is None:
+                    raise Unphysical        # caught in solve(), which returns None
+                return value
+
+            return brentq(inside, min(x, x_new), max(x, x_new), xtol=1e-12)
         x, fx = x_new, f_new
     return None
 
